@@ -95,9 +95,9 @@ fichiers `.env` : fournissez les variables à l’environnement du processus.
 | `CSRF_TRUSTED_ORIGINS` | Origines de confiance Django, séparées par des virgules |
 
 En production, configurez ces variables dans l’App Service Python. Le script
-`backend/startup.sh` applique les migrations avant de lancer Gunicorn sur le
-port 8000. Exécutez `python manage.py collectstatic --noinput` au déploiement ;
-`whitenoise` sert alors les fichiers statiques de l’administration.
+`backend/startup.sh` applique les migrations, exécute `collectstatic`, puis
+lance Gunicorn sur le port 8000. `whitenoise` sert alors les fichiers
+statiques de l’administration.
 
 ### Frontend
 

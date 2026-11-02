@@ -11,7 +11,8 @@ backend/                 API Django REST Framework
   rooms/                 Salles, réservations, API, admin et tests
   startup.sh             Migration puis démarrage Gunicorn
 frontend/                React + Vite, application SPA
-  src/                   Interface et client API
+  src/                   Routage, client API
+  src/pages/             Pages : connexion/inscription, salles, réservation, mes réservations
   server.js              Serveur Node avec fallback vers index.html
 ```
 
@@ -113,6 +114,16 @@ le fallback SPA requis pour les routes côté client.
 
 Les réservations refusent les fins antérieures ou égales au début et les
 créneaux qui chevauchent une réservation existante dans la même salle.
+
+## Routes du frontend
+
+- `/login`, `/register` — connexion et inscription
+- `/rooms` — liste des salles
+- `/reserve` — formulaire de réservation (`?room=<id>` présélectionne une salle)
+- `/reservations` — mes réservations, avec annulation
+
+Les routes sont gérées côté client (`react-router-dom`) ; le serveur doit
+renvoyer `index.html` pour toute route inconnue, ce que fait `server.js`.
 
 ## Tests
 

@@ -70,6 +70,12 @@ button { cursor: pointer; }
 
 .account { display: flex; align-items: center; gap: 18px; font-size: 13px; }
 .hero { padding: 62px 0 42px; }
+.main-nav { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 18px; }
+.main-nav a { padding: 8px 12px; border-radius: 8px; color: #4a584d; font-size: 12px; font-weight: 600; text-decoration: none; }
+.main-nav a:hover { background: #eef2ed; }
+.main-nav a.active { background: white; color: var(--green-dark); box-shadow: 0 1px 5px #1f38201a; }
+.page-card { width: min(100%, 720px); margin-bottom: 44px; }
+.room-catalog .button { text-decoration: none; }
 .eyebrow { margin: 0 0 12px; color: var(--green); font-size: 10px; font-weight: 700; letter-spacing: 0.14em; }
 
 h1, h2, p { margin-top: 0; }
@@ -100,8 +106,9 @@ h1 span { color: var(--green); }
 h2 { margin-bottom: 0; font-family: Manrope, sans-serif; font-size: 22px; letter-spacing: -0.04em; }
 
 .mode-switch { display: flex; padding: 4px; border-radius: 9px; background: #f1f4f0; }
-.mode-switch button { padding: 8px 11px; border: 0; border-radius: 6px; background: transparent; color: #6d776f; font-size: 11px; }
-.mode-switch button.selected { background: white; color: var(--green-dark); box-shadow: 0 1px 5px #1f38201a; font-weight: 700; }
+.mode-switch button, .mode-switch a { padding: 8px 11px; border: 0; border-radius: 6px; background: transparent; color: #6d776f; font-size: 11px; }
+.mode-switch a { text-decoration: none; }
+.mode-switch button.selected, .mode-switch a.selected { background: white; color: var(--green-dark); box-shadow: 0 1px 5px #1f38201a; font-weight: 700; }
 
 .form-grid { display: grid; gap: 17px; }
 label { display: grid; gap: 7px; color: #414c43; font-size: 12px; font-weight: 600; }
@@ -193,7 +200,7 @@ label small { color: var(--muted); font-size: 11px; font-weight: 400; }
   .section-heading { align-items: flex-start; flex-direction: column; }
   .time-fields { grid-template-columns: 1fr; }
   .mode-switch { align-self: stretch; }
-  .mode-switch button { flex: 1; }
+  .mode-switch button, .mode-switch a { flex: 1; text-align: center; }
   .reservation-item { gap: 8px; padding: 10px 8px; }
   .reservation-info span { font-size: 9px; }
 }

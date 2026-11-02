@@ -21,9 +21,15 @@ l’administration Django (`/admin/`). L’API utilise l’authentification par 
 
 ## Versions détectées
 
-- Python 3.12.10
-- Node.js 24.14.1
-- npm 11.11.0
+| Outil | Versions installées | Utilisée par le projet |
+| --- | --- | --- |
+| Python (`py -0`) | 3.14.4 (par défaut), 3.12.10, 3.11.9 | **3.12.10** (`py -3.12`) |
+| Node.js | 24.14.1 | 24.14.1 |
+| npm | 11.11.0 | 11.11.0 |
+
+Le lanceur `py` utilise Python 3.14 par défaut ; le backend est créé et testé
+avec Python 3.12 (`py -3.12 -m venv .venv`), version prise en charge par
+App Service Python. Choisissez la même version pour l’App Service.
 
 ## Lancement local — Windows PowerShell
 

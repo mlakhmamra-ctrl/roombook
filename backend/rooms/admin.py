@@ -2,6 +2,9 @@ from django.contrib import admin
 
 from .models import Reservation, Room
 
+admin.site.site_header = "Administration RoomBook"
+admin.site.site_title = "RoomBook"
+
 
 @admin.register(Room)
 class RoomAdmin(admin.ModelAdmin):

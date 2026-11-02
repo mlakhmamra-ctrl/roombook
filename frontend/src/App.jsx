@@ -80,7 +80,7 @@ export default function App() {
 
       <section className="hero">
         <p className="eyebrow">ESPACES DE TRAVAIL, SIMPLEMENT</p>
-        <h1>Une salle pour<br /><span>vos idées.</span></h1>
+        <h1>Réservez votre salle<br /><span>en un clic.</span></h1>
         <p className="hero-copy">
           Choisissez un espace, réservez votre créneau, et concentrez-vous sur l’essentiel.
         </p>

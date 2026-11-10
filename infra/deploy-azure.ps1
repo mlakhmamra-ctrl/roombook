@@ -15,7 +15,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+# az (Python) otherwise writes in the console code page and fails on some responses.
+$env:PYTHONIOENCODING = "utf-8"
+$env:Path =[Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 

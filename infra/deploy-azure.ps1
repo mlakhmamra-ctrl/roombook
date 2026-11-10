@@ -8,7 +8,8 @@
 # - Can be rerun: existing resources are kept, secrets are rotated.
 
 param(
-    [string]$Location = "germanywestcentral",
+    # Azure for Students offers B-series VMs in swedencentral, not in germanywestcentral.
+    [string]$Location = "swedencentral",
     [string]$ResourceGroup = "rg-roombook-saas",
     [string]$Repo = "roombook"
 )
@@ -79,7 +80,7 @@ $names = [ordered]@{
     storage      = "stroombook$s"
     apim         = "apim-roombook-$s"
     vm           = "vm-roombook-db"
-    vnet         = "vnet-roombook"
+    vnet         = "vnet-roombook-$s"
     workspace    = "log-roombook-$s"
     insights     = "appi-roombook-$s"
 }
@@ -112,12 +113,11 @@ if ($existing -notcontains $names.vnet) {
 # ---------------------------------------------------------------- 2. VM (IaaS)
 Step "2/12 PostgreSQL virtual machine (IaaS)"
 if ($existing -notcontains $names.vm) {
-    $size = $null
-    foreach ($candidate in "Standard_B1s", "Standard_B2ats_v2", "Standard_B2s") {
-        $restrictions = az vm list-skus -l $Location --size $candidate --resource-type virtualMachines --query "[?name=='$candidate'] | [0].length(restrictions)" -o tsv
-        if ($restrictions -eq "0") { $size = $candidate; break }
-    }
-    if (-not $size) { throw "FAILED: no allowed VM size among Standard_B1s, Standard_B2ats_v2, Standard_B2s in $Location" }
+    $candidates = "Standard_B2ats_v2", "Standard_B2ts_v2", "Standard_B1s", "Standard_B2als_v2", "Standard_B2s"
+    $skus = az vm list-skus -l $Location --resource-type virtualMachines -o json | ConvertFrom-Json; Check "vm sizes"
+    $allowed = @($skus | Where-Object { @($_.restrictions).Count -eq 0 } | ForEach-Object { $_.name })
+    $size = $candidates | Where-Object { $allowed -contains $_ } | Select-Object -First 1
+    if (-not $size) { throw "FAILED: none of $($candidates -join ', ') is allowed in $Location" }
     Write-Host "    VM size: $size"
 
     $myIp = (Invoke-RestMethod -Uri "https://api.ipify.org" -TimeoutSec 20).Trim()

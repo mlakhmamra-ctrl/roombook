@@ -66,8 +66,8 @@ $existing = @()
 if (Succeeds { az group show -n $ResourceGroup -o none }) {
     $existing = @(az resource list -g $ResourceGroup --query "[].name" -o tsv)
 }
-$found = $existing | Where-Object { $_ -like "roombook-identity-*" } | Select-Object -First 1
-if ($found) { $s = $found.Substring("roombook-identity-".Length); Write-Host "Resuming with suffix $s" }
+$found = $existing | Where-Object { $_ -match "^(roombook-identity|vnet-roombook)-([a-z0-9]{4})$" } | Select-Object -First 1
+if ($found) { $s = $found.Substring($found.Length - 4); Write-Host "Resuming with suffix $s" }
 else { $s = -join ((97..122) + (48..57) | Get-Random -Count 4 | ForEach-Object { [char]$_ }) }
 
 $names = [ordered]@{
@@ -144,8 +144,8 @@ if ($existing -notcontains $names.vm) {
     }
 }
 Write-Host "    Waiting for cloud-init (PostgreSQL install)..."
-$status = az vm run-command invoke -g $ResourceGroup -n $names.vm --command-id RunShellScript `
-    --scripts "cloud-init status --wait >/dev/null; cloud-init status" --query "value[0].message" -o tsv; Check "cloud-init"
+$status = (az vm run-command invoke -g $ResourceGroup -n $names.vm --command-id RunShellScript `
+    --scripts "cloud-init status --wait >/dev/null; cloud-init status" --query "value[0].message" -o tsv) -join "`n"; Check "cloud-init"
 if ($status -notmatch "status: done") { throw "FAILED: cloud-init did not finish: $status" }
 
 $dbPasswords = @{}
@@ -156,8 +156,8 @@ foreach ($svc in $services) {
 }
 $dbScript = Write-TempFile ("#!/bin/bash`nset -e`nsudo -u postgres psql -v ON_ERROR_STOP=1 -q <<'SQL'`n" + $sql + "SQL`necho passwords-set`n") ".sh"
 try {
-    $result = az vm run-command invoke -g $ResourceGroup -n $names.vm --command-id RunShellScript `
-        --scripts "@$dbScript" --query "value[0].message" -o tsv; Check "db passwords"
+    $result = (az vm run-command invoke -g $ResourceGroup -n $names.vm --command-id RunShellScript `
+        --scripts "@$dbScript" --query "value[0].message" -o tsv) -join "`n"; Check "db passwords"
 } finally {
     Remove-Item $dbScript -Force
 }

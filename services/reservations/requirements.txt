@@ -7,3 +7,4 @@ psycopg[binary]>=3.2,<4
 PyJWT[crypto]>=2.9,<3
 requests>=2.32,<3
 azure-storage-queue>=12.12,<13
+azure-monitor-opentelemetry>=1.6,<2

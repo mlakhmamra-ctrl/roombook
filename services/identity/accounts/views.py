@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib.auth import get_user_model
 from django.http import JsonResponse
 from rest_framework import generics, permissions, status
@@ -9,6 +11,12 @@ from .serializers import LoginSerializer, MemberSerializer, RegisterSerializer, 
 from .tokens import issue_token
 
 User = get_user_model()
+audit = logging.getLogger("accounts.audit")
+
+
+def client_ip(request):
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    return forwarded.split(",")[0].strip() if forwarded else request.META.get("REMOTE_ADDR", "")
 
 
 def session_response(user, status_code):
@@ -30,7 +38,14 @@ class RegisterView(APIView):
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        return session_response(serializer.save(), status.HTTP_201_CREATED)
+        user = serializer.save()
+        audit.info(
+            "Organization %s registered by %s from %s",
+            user.membership.organization_id,
+            user.get_username(),
+            client_ip(request),
+        )
+        return session_response(user, status.HTTP_201_CREATED)
 
 
 class LoginView(APIView):
@@ -39,8 +54,16 @@ class LoginView(APIView):
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        return session_response(serializer.validated_data["user"], status.HTTP_200_OK)
+        if not serializer.is_valid():
+            audit.warning(
+                "Failed login for %r from %s",
+                str(request.data.get("username", ""))[:150],
+                client_ip(request),
+            )
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        user = serializer.validated_data["user"]
+        audit.info("Login of %s from %s", user.get_username(), client_ip(request))
+        return session_response(user, status.HTTP_200_OK)
 
 
 class MeView(APIView):
@@ -63,3 +86,13 @@ class MemberListCreateView(generics.ListCreateAPIView):
         context = super().get_serializer_context()
         context["organization"] = self.request.user.membership.organization
         return context
+
+    def perform_create(self, serializer):
+        member = serializer.save()
+        audit.info(
+            "Account %s (%s) created by %s in organization %s",
+            member.get_username(),
+            member.membership.role,
+            self.request.user.get_username(),
+            member.membership.organization_id,
+        )

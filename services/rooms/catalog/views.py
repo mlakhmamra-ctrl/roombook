@@ -1,3 +1,5 @@
+import logging
+
 from django.http import JsonResponse
 from rest_framework import permissions, viewsets
 from rest_framework.views import APIView
@@ -5,6 +7,8 @@ from rest_framework.views import APIView
 from .models import Room
 from .permissions import IsAdminOrReadOnly
 from .serializers import RoomSerializer
+
+audit = logging.getLogger("catalog.audit")
 
 
 class HealthView(APIView):
@@ -24,4 +28,13 @@ class RoomViewSet(viewsets.ModelViewSet):
         return Room.objects.filter(organization_id=self.request.user.organization_id)
 
     def perform_create(self, serializer):
-        serializer.save(organization_id=self.request.user.organization_id)
+        room = serializer.save(organization_id=self.request.user.organization_id)
+        audit.info("Room %s created by %s in organization %s", room.pk, self.request.user.username, room.organization_id)
+
+    def perform_update(self, serializer):
+        room = serializer.save()
+        audit.info("Room %s updated by %s", room.pk, self.request.user.username)
+
+    def perform_destroy(self, instance):
+        audit.info("Room %s deleted by %s", instance.pk, self.request.user.username)
+        instance.delete()

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import { apiRequest } from "../api.js";
 
-const emptyForm = { username: "", password: "" };
+const emptyForm = { organization_name: "", username: "", password: "" };
 
 export default function AuthPage({ mode, onSignIn, feedback }) {
   const [form, setForm] = useState(emptyForm);
@@ -12,12 +12,13 @@ export default function AuthPage({ mode, onSignIn, feedback }) {
   async function submit(event) {
     event.preventDefault();
     feedback.clear();
+    const { organization_name: organizationName, ...credentials } = form;
     try {
-      const data = await apiRequest(isLogin ? "auth/login/" : "auth/register/", {
+      const data = await apiRequest("identity", isLogin ? "auth/login/" : "auth/register/", {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify(isLogin ? credentials : form),
       });
-      onSignIn({ token: data.token, username: data.username || form.username });
+      onSignIn({ token: data.token, user: data.user });
     } catch (cause) {
       feedback.showError(cause.message);
     }
@@ -28,7 +29,7 @@ export default function AuthPage({ mode, onSignIn, feedback }) {
       <div className="section-heading">
         <div>
           <p className="eyebrow">VOTRE ESPACE</p>
-          <h2>{isLogin ? "Bon retour." : "Créer un compte."}</h2>
+          <h2>{isLogin ? "Bon retour." : "Inscrire votre organisation."}</h2>
         </div>
         <div className="mode-switch" aria-label="Mode d’authentification">
           <Link className={isLogin ? "selected" : ""} to="/login" onClick={feedback.clear}>
@@ -40,6 +41,18 @@ export default function AuthPage({ mode, onSignIn, feedback }) {
         </div>
       </div>
       <form className="form-grid" onSubmit={submit}>
+        {!isLogin && (
+          <label>
+            Organisation
+            <input
+              autoComplete="organization"
+              required
+              value={form.organization_name}
+              onChange={(event) => setForm({ ...form, organization_name: event.target.value })}
+            />
+            <small>École, coworking ou entreprise. Vous en serez l’administrateur.</small>
+          </label>
+        )}
         <label>
           Nom d’utilisateur
           <input
@@ -62,7 +75,7 @@ export default function AuthPage({ mode, onSignIn, feedback }) {
           {!isLogin && <small>8 caractères minimum.</small>}
         </label>
         <button className="button button-primary" type="submit">
-          {isLogin ? "Se connecter" : "Créer mon compte"} <span aria-hidden="true">→</span>
+          {isLogin ? "Se connecter" : "Créer mon organisation"} <span aria-hidden="true">→</span>
         </button>
       </form>
     </section>

@@ -1,28 +1,45 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useNavigate } from "react-router-dom";
 
-import { apiRequest } from "./api.js";
+import { apiRequest, setUnauthorizedHandler } from "./api.js";
 import AuthPage from "./pages/AuthPage.jsx";
+import DashboardPage from "./pages/DashboardPage.jsx";
+import MembersPage from "./pages/MembersPage.jsx";
 import ReservationsPage from "./pages/ReservationsPage.jsx";
 import ReservePage from "./pages/ReservePage.jsx";
 import RoomsPage from "./pages/RoomsPage.jsx";
 
-function RequireAuth({ token, children }) {
-  return token ? children : <Navigate to="/login" replace />;
+const SESSION_KEY = "roombook-session";
+
+function loadSession() {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY)) || null;
+  } catch {
+    return null;
+  }
 }
 
-function GuestOnly({ token, children }) {
-  return token ? <Navigate to="/rooms" replace /> : children;
+function RequireAuth({ session, adminOnly = false, children }) {
+  if (!session) return <Navigate to="/login" replace />;
+  if (adminOnly && session.user.role !== "admin") return <Navigate to="/dashboard" replace />;
+  return children;
+}
+
+function GuestOnly({ session, children }) {
+  return session ? <Navigate to="/dashboard" replace /> : children;
 }
 
 export default function App() {
   const navigate = useNavigate();
-  const [token, setToken] = useState(() => localStorage.getItem("roombook-token"));
-  const [username, setUsername] = useState(() => localStorage.getItem("roombook-user") || "");
+  const [session, setSession] = useState(loadSession);
   const [rooms, setRooms] = useState([]);
   const [loadingRooms, setLoadingRooms] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const token = session?.token;
+  const user = session?.user;
+  const isAdmin = user?.role === "admin";
 
   const feedback = {
     showError: (message) => { setNotice(""); setError(message); },
@@ -30,29 +47,40 @@ export default function App() {
     clear: () => { setError(""); setNotice(""); },
   };
 
+  const signOut = useCallback((message = "") => {
+    localStorage.removeItem(SESSION_KEY);
+    setSession(null);
+    setRooms([]);
+    setNotice("");
+    setError(message);
+    navigate("/login", { replace: true });
+  }, [navigate]);
+
   useEffect(() => {
-    apiRequest("rooms/")
-      .then(setRooms)
-      .catch((cause) => setError(cause.message))
-      .finally(() => setLoadingRooms(false));
-  }, []);
+    setUnauthorizedHandler(() => signOut("Session expirée, reconnectez-vous."));
+  }, [signOut]);
+
+  const loadRooms = useCallback(async () => {
+    if (!token) return;
+    setLoadingRooms(true);
+    try {
+      setRooms(await apiRequest("rooms", "rooms/", { token }));
+    } catch (cause) {
+      setError(cause.message);
+    } finally {
+      setLoadingRooms(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    loadRooms();
+  }, [loadRooms]);
 
   function signIn(data) {
-    localStorage.setItem("roombook-token", data.token);
-    localStorage.setItem("roombook-user", data.username);
-    setToken(data.token);
-    setUsername(data.username);
+    localStorage.setItem(SESSION_KEY, JSON.stringify(data));
+    setSession(data);
     feedback.showNotice("Connexion réussie.");
-    navigate("/rooms", { replace: true });
-  }
-
-  function signOut() {
-    localStorage.removeItem("roombook-token");
-    localStorage.removeItem("roombook-user");
-    setToken(null);
-    setUsername("");
-    feedback.clear();
-    navigate("/login", { replace: true });
+    navigate("/dashboard", { replace: true });
   }
 
   return (
@@ -62,19 +90,24 @@ export default function App() {
           <span className="brand-mark" aria-hidden="true">R</span>
           <span>RoomBook</span>
         </Link>
-        {token && (
+        {user && (
           <div className="account">
-            <span>Connecté·e : <strong>{username}</strong></span>
-            <button className="button button-quiet" onClick={signOut}>Déconnexion</button>
+            <span>
+              <strong>{user.username}</strong> · {user.organization.name}
+              <span className="role-chip">{isAdmin ? "Admin" : "Membre"}</span>
+            </span>
+            <button className="button button-quiet" onClick={() => signOut()}>Déconnexion</button>
           </div>
         )}
       </header>
 
-      {token && (
+      {user && (
         <nav className="main-nav" aria-label="Navigation principale">
+          <NavLink to="/dashboard" onClick={feedback.clear}>Tableau de bord</NavLink>
           <NavLink to="/rooms" onClick={feedback.clear}>Salles</NavLink>
           <NavLink to="/reserve" onClick={feedback.clear}>Réserver</NavLink>
-          <NavLink to="/reservations" onClick={feedback.clear}>Mes réservations</NavLink>
+          <NavLink to="/reservations" onClick={feedback.clear}>Réservations</NavLink>
+          {isAdmin && <NavLink to="/members" onClick={feedback.clear}>Équipe</NavLink>}
         </nav>
       )}
 
@@ -94,30 +127,57 @@ export default function App() {
       )}
 
       <Routes>
-        <Route path="/" element={<Navigate to={token ? "/rooms" : "/login"} replace />} />
+        <Route path="/" element={<Navigate to={session ? "/dashboard" : "/login"} replace />} />
         <Route
           path="/login"
-          element={<GuestOnly token={token}><AuthPage mode="login" onSignIn={signIn} feedback={feedback} /></GuestOnly>}
+          element={<GuestOnly session={session}><AuthPage mode="login" onSignIn={signIn} feedback={feedback} /></GuestOnly>}
         />
         <Route
           path="/register"
-          element={<GuestOnly token={token}><AuthPage mode="register" onSignIn={signIn} feedback={feedback} /></GuestOnly>}
+          element={<GuestOnly session={session}><AuthPage mode="register" onSignIn={signIn} feedback={feedback} /></GuestOnly>}
+        />
+        <Route
+          path="/dashboard"
+          element={<RequireAuth session={session}><DashboardPage token={token} feedback={feedback} /></RequireAuth>}
         />
         <Route
           path="/rooms"
-          element={<RequireAuth token={token}><RoomsPage rooms={rooms} loading={loadingRooms} /></RequireAuth>}
+          element={
+            <RequireAuth session={session}>
+              <RoomsPage
+                token={token}
+                user={user}
+                rooms={rooms}
+                loading={loadingRooms}
+                onChange={loadRooms}
+                feedback={feedback}
+              />
+            </RequireAuth>
+          }
         />
         <Route
           path="/reserve"
           element={
-            <RequireAuth token={token}>
+            <RequireAuth session={session}>
               <ReservePage token={token} rooms={rooms} loading={loadingRooms} feedback={feedback} />
             </RequireAuth>
           }
         />
         <Route
           path="/reservations"
-          element={<RequireAuth token={token}><ReservationsPage token={token} feedback={feedback} /></RequireAuth>}
+          element={
+            <RequireAuth session={session}>
+              <ReservationsPage token={token} isAdmin={isAdmin} feedback={feedback} />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/members"
+          element={
+            <RequireAuth session={session} adminOnly>
+              <MembersPage token={token} feedback={feedback} />
+            </RequireAuth>
+          }
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

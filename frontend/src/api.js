@@ -1,4 +1,13 @@
-const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/+$/, "");
+// Every call goes through the API gateway: <gateway>/api/<service>/<path>.
+// In production VITE_API_URL is the API Management URL; locally it is empty and
+// the Vite dev server proxies /api/<service> to each microservice (vite.config.js).
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+let onUnauthorized = () => {};
+
+export function setUnauthorizedHandler(handler) {
+  onUnauthorized = handler;
+}
 
 function formatError(data, fallback) {
   if (!data) return fallback;
@@ -17,22 +26,22 @@ function formatError(data, fallback) {
   return fallback;
 }
 
-export async function apiRequest(path, { token, ...options } = {}) {
-  if (!API_URL) {
-    throw new Error("VITE_API_URL n’est pas configurée. Consultez le fichier .env.example.");
-  }
-
+export async function apiRequest(service, path, { token, ...options } = {}) {
   const headers = new Headers(options.headers || {});
   if (options.body) headers.set("Content-Type", "application/json");
-  if (token) headers.set("Authorization", `Token ${token}`);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
 
   let response;
   try {
-    response = await fetch(`${API_URL}/api/${path}`, { ...options, headers });
+    response = await fetch(`${API_URL}/api/${service}/${path}`, { ...options, headers });
   } catch {
     throw new Error("API inaccessible. Vérifiez la connexion et l’URL de l’API.");
   }
 
+  if (response.status === 401 && token) {
+    onUnauthorized();
+    throw new Error("Session expirée, reconnectez-vous.");
+  }
   if (response.status === 204) return null;
 
   let data;

@@ -158,6 +158,23 @@ label small { color: var(--muted); font-size: 11px; font-weight: 400; }
 }
 .count-badge { border-radius: 10px; }
 
+.page-stack { display: grid; gap: 18px; margin-bottom: 44px; }
+.page-stack .page-card { margin-bottom: 0; }
+.role-chip { margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: #edf4ed; color: var(--green-dark); font-size: 10px; font-weight: 700; }
+.scope-switch { width: fit-content; margin-bottom: 18px; }
+.equipment { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; font-weight: 400; }
+
+.stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; width: min(100%, 720px); }
+.stat-tile { display: grid; gap: 4px; padding: 18px 20px; }
+.stat-value { color: var(--green-dark); font-family: Manrope, sans-serif; font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.04em; }
+.stat-label { color: var(--muted); font-size: 11px; }
+
+.table-scroll { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.data-table th { padding: 8px 10px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10px; letter-spacing: 0.08em; text-align: left; text-transform: uppercase; }
+.data-table td { padding: 10px; border-bottom: 1px solid #edf0eb; color: #2f3c32; font-variant-numeric: tabular-nums; }
+.data-table tr:last-child td { border-bottom: 0; }
+
 .muted { color: var(--muted); font-size: 13px; }
 .empty-state { min-height: 150px; display: flex; flex-direction: column; justify-content: center; align-items: center; color: var(--muted); text-align: center; }
 .empty-state > span { margin-bottom: 9px; color: #87a18d; font-size: 30px; }
@@ -199,6 +216,7 @@ label small { color: var(--muted); font-size: 11px; font-weight: 400; }
   .auth-card, .booking-card, .reservations-card { padding: 19px; }
   .section-heading { align-items: flex-start; flex-direction: column; }
   .time-fields { grid-template-columns: 1fr; }
+  .stat-row { grid-template-columns: 1fr; }
   .mode-switch { align-self: stretch; }
   .mode-switch button, .mode-switch a { flex: 1; text-align: center; }
   .reservation-item { gap: 8px; padding: 10px 8px; }

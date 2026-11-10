@@ -29,7 +29,7 @@ JWT_PUBLIC_KEY = env_pem("JWT_PUBLIC_KEY")
 JWT_ISSUER = "roombook-identity"
 
 # Synchronous dependency: the rooms service, called over REST.
-ROOMS_SERVICE_URL = os.environ.get("ROOMS_SERVICE_URL", "http://localhost:8002").rstrip("/")
+ROOMS_SERVICE_URL = os.environ.get("ROOMS_SERVICE_URL", "http://localhost:8102").rstrip("/")
 ROOMS_SERVICE_TIMEOUT = float(os.environ.get("ROOMS_SERVICE_TIMEOUT", "5"))
 ROOMS_SERVICE_RETRIES = int(os.environ.get("ROOMS_SERVICE_RETRIES", "3"))
 

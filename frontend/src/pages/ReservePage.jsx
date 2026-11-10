@@ -11,7 +11,7 @@ export default function ReservePage({ token, rooms, loading, feedback }) {
     event.preventDefault();
     feedback.clear();
     try {
-      await apiRequest("reservations/", {
+      await apiRequest("reservations", "reservations/", {
         token,
         method: "POST",
         body: JSON.stringify({

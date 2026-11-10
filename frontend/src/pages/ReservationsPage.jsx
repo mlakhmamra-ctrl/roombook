@@ -9,27 +9,30 @@ function formatDate(value) {
   }).format(new Date(value));
 }
 
-export default function ReservationsPage({ token, feedback }) {
+export default function ReservationsPage({ token, isAdmin, feedback }) {
   const [reservations, setReservations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [wholeOrganization, setWholeOrganization] = useState(false);
   const { showError, showNotice, clear } = feedback;
 
   const load = useCallback(async () => {
-    setReservations(await apiRequest("reservations/", { token }));
-  }, [token]);
+    const path = wholeOrganization ? "reservations/?scope=organization" : "reservations/";
+    setReservations(await apiRequest("reservations", path, { token }));
+  }, [token, wholeOrganization]);
 
   useEffect(() => {
+    setLoading(true);
     load()
       .catch((cause) => showError(cause.message))
       .finally(() => setLoading(false));
-    // showError is recreated each render; only reload when the token changes.
+    // showError is recreated each render; only reload when the query changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
 
   async function cancel(id) {
     clear();
     try {
-      await apiRequest(`reservations/${id}/`, { token, method: "DELETE" });
+      await apiRequest("reservations", `reservations/${id}/`, { token, method: "DELETE" });
       await load();
       showNotice("Réservation annulée.");
     } catch (cause) {
@@ -41,11 +44,21 @@ export default function ReservationsPage({ token, feedback }) {
     <section className="card page-card reservations-card">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">VOTRE AGENDA</p>
-          <h2>Mes réservations</h2>
+          <p className="eyebrow">{wholeOrganization ? "TOUTE L’ORGANISATION" : "VOTRE AGENDA"}</p>
+          <h2>{wholeOrganization ? "Toutes les réservations" : "Mes réservations"}</h2>
         </div>
         <span className="count-badge">{reservations.length}</span>
       </div>
+      {isAdmin && (
+        <div className="mode-switch scope-switch" aria-label="Réservations affichées">
+          <button className={wholeOrganization ? "" : "selected"} onClick={() => setWholeOrganization(false)}>
+            Les miennes
+          </button>
+          <button className={wholeOrganization ? "selected" : ""} onClick={() => setWholeOrganization(true)}>
+            Toute l’organisation
+          </button>
+        </div>
+      )}
       {loading ? (
         <p className="muted">Chargement des réservations…</p>
       ) : reservations.length === 0 ? (
@@ -61,7 +74,10 @@ export default function ReservationsPage({ token, feedback }) {
               <div className="reservation-icon" aria-hidden="true">⌂</div>
               <div className="reservation-info">
                 <strong>{reservation.room_name}</strong>
-                <span>{formatDate(reservation.start)} — {formatDate(reservation.end)}</span>
+                <span>
+                  {formatDate(reservation.start)} — {formatDate(reservation.end)}
+                  {wholeOrganization && ` · ${reservation.username}`}
+                </span>
               </div>
               <button
                 className="cancel-button"

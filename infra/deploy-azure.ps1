@@ -283,13 +283,13 @@ foreach ($svc in $services) {
 }
 $apimId = az apim show -g $ResourceGroup -n $names.apim --query id -o tsv; Check "apim id"
 $policyXml = (Get-Content "$PSScriptRoot\apim-global-policy.xml" -Raw).Replace("__FRONTEND_ORIGIN__", $frontendOrigin)
-$policyFile = Write-TempFile (ConvertTo-Json @{ properties = @{ format = "rawxml"; value = $policyXml } } -Depth 3) ".json"
-try {
-    az rest --method put --url "https://management.azure.com$apimId/policies/policy?api-version=2022-08-01" `
-        --body "@$policyFile" -o none; Check "apim policy"
-} finally {
-    Remove-Item $policyFile -Force
-}
+# Not "az rest": API Management answers with a UTF-8 BOM that az cannot parse or print on Windows.
+$armToken = az account get-access-token --resource https://management.azure.com/ --query accessToken -o tsv; Check "arm token"
+$policyBody = ConvertTo-Json @{ properties = @{ format = "rawxml"; value = $policyXml } } -Depth 3
+Invoke-RestMethod -Method Put -Uri "https://management.azure.com$apimId/policies/policy?api-version=2022-08-01" `
+    -Headers @{ Authorization = "Bearer $armToken" } -ContentType "application/json; charset=utf-8" `
+    -Body ([Text.Encoding]::UTF8.GetBytes($policyBody)) | Out-Null
+$armToken = $null
 $gatewayUrl = az apim show -g $ResourceGroup -n $names.apim --query gatewayUrl -o tsv; Check "gateway url"
 
 # ---------------------------------------------------------------- 9. alerts

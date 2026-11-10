@@ -209,8 +209,9 @@ $frontendOrigin = "https://$($hosts.web)"
 
 foreach ($svc in $services) {
     $app = $names[$svc]
-    $integrated = az webapp vnet-integration list -g $ResourceGroup -n $app --query "length(@)" -o tsv
-    if ($integrated -eq "0") {
+    # No parentheses in --query: az.cmd hands its arguments to cmd.exe, which chokes on them.
+    $integrated = @(az webapp vnet-integration list -g $ResourceGroup -n $app --query "[].name" -o tsv)
+    if ($integrated.Count -eq 0 -or -not $integrated[0]) {
         az webapp vnet-integration add -g $ResourceGroup -n $app --vnet $names.vnet --subnet snet-apps -o none; Check "vnet integration $svc"
     }
     $settings = @{

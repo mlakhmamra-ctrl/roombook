@@ -93,7 +93,7 @@ Write-Host "Region $Location, group $ResourceGroup, suffix $s, account $owner"
 
 # ---------------------------------------------------------------- 0. providers
 Step "0/12 Resource providers (free)"
-az config set extension.use_dynamic_install=yes_without_prompt -o none 2>$null
+Succeeds { az config set extension.use_dynamic_install=yes_without_prompt -o none } | Out-Null
 foreach ($provider in "Microsoft.Web", "Microsoft.Compute", "Microsoft.Network", "Microsoft.Storage",
                       "Microsoft.Insights", "Microsoft.OperationalInsights", "Microsoft.ApiManagement") {
     az provider register -n $provider --wait; Check "provider $provider"

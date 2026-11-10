@@ -102,7 +102,10 @@ foreach ($provider in "Microsoft.Web", "Microsoft.Compute", "Microsoft.Network",
 
 # ---------------------------------------------------------------- 1. group + network
 Step "1/12 Resource group and virtual network"
-az group create -n $ResourceGroup -l $Location -o none; Check "group"
+# An existing group keeps its own location; its resources can live in $Location.
+if (-not (Succeeds { az group show -n $ResourceGroup -o none })) {
+    az group create -n $ResourceGroup -l $Location -o none; Check "group"
+}
 if ($existing -notcontains $names.vnet) {
     az network vnet create -g $ResourceGroup -n $names.vnet -l $Location --address-prefixes $VnetCidr `
         --subnet-name snet-db --subnet-prefixes $DbSubnet -o none; Check "vnet"

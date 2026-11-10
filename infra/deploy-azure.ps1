@@ -98,7 +98,8 @@ Write-Host "Region $Location, group $ResourceGroup, suffix $s, account $owner"
 Step "0/12 Resource providers (free)"
 Succeeds { az config set extension.use_dynamic_install=yes_without_prompt -o none } | Out-Null
 foreach ($provider in "Microsoft.Web", "Microsoft.Compute", "Microsoft.Network", "Microsoft.Storage",
-                      "Microsoft.Insights", "Microsoft.OperationalInsights", "Microsoft.ApiManagement") {
+                      "Microsoft.Insights", "Microsoft.OperationalInsights", "Microsoft.ApiManagement",
+                      "Microsoft.ManagedIdentity") {
     az provider register -n $provider --wait; Check "provider $provider"
 }
 
@@ -263,7 +264,6 @@ Set-AppSettings "functionapp" $names.function @{
     EVENTS_QUEUE_NAME  = "reservation-events"
 }
 az functionapp update -g $ResourceGroup -n $names.function --set httpsOnly=true -o none; Check "function https"
-Enable-PublishProfile $names.function
 
 # ---------------------------------------------------------------- 8. API gateway
 Step "8/12 API Management, Consumption tier (can take several minutes)"
@@ -309,16 +309,35 @@ az monitor metrics alert create -g $ResourceGroup -n alert-vm-cpu --scopes $vmId
 
 # ---------------------------------------------------------------- 10. GitHub
 Step "10/12 GitHub secrets and variables"
+$repoFull = gh repo view $Repo --json nameWithOwner --jq .nameWithOwner; Check "github repo"
 $profiles = @{
-    AZURE_IDENTITY_PUBLISH_PROFILE     = @("webapp", $names.identity)
-    AZURE_ROOMS_PUBLISH_PROFILE        = @("webapp", $names.rooms)
-    AZURE_RESERVATIONS_PUBLISH_PROFILE = @("webapp", $names.reservations)
-    AZURE_FRONTEND_PUBLISH_PROFILE     = @("webapp", $names.web)
-    AZURE_FUNCTION_PUBLISH_PROFILE     = @("functionapp", $names.function)
+    AZURE_IDENTITY_PUBLISH_PROFILE     = $names.identity
+    AZURE_ROOMS_PUBLISH_PROFILE        = $names.rooms
+    AZURE_RESERVATIONS_PUBLISH_PROFILE = $names.reservations
+    AZURE_FRONTEND_PUBLISH_PROFILE     = $names.web
 }
 foreach ($secret in $profiles.Keys) {
-    $kind, $app = $profiles[$secret]
-    az $kind deployment list-publishing-profiles -g $ResourceGroup -n $app --xml | gh secret set $secret --repo $Repo; Check "secret $secret"
+    az webapp deployment list-publishing-profiles -g $ResourceGroup -n $profiles[$secret] --xml | gh secret set $secret --repo $repoFull; Check "secret $secret"
+}
+# Flex Consumption has no publish profile, and the tenant forbids app registrations:
+# GitHub logs in through OIDC as a managed identity that only the main branch of this
+# repository may use, with rights on this one Function App. No secret is stored.
+$functionId = az functionapp show -g $ResourceGroup -n $names.function --query id -o tsv; Check "function id"
+$deployIdentity = "id-roombook-github-$s"
+if (-not (Succeeds { az identity show -g $ResourceGroup -n $deployIdentity -o none })) {
+    az identity create -g $ResourceGroup -n $deployIdentity -l $Location -o none; Check "deploy identity"
+}
+$deployClientId = az identity show -g $ResourceGroup -n $deployIdentity --query clientId -o tsv; Check "identity client id"
+$deployPrincipalId = az identity show -g $ResourceGroup -n $deployIdentity --query principalId -o tsv; Check "identity principal id"
+$assigned = @(az role assignment list --assignee $deployPrincipalId --scope $functionId --role "Website Contributor" --query "[].id" -o tsv)
+if ($assigned.Count -eq 0 -or -not $assigned[0]) {
+    az role assignment create --assignee-object-id $deployPrincipalId --assignee-principal-type ServicePrincipal `
+        --role "Website Contributor" --scope $functionId -o none; Check "identity role"
+}
+if (-not (Succeeds { az identity federated-credential show -g $ResourceGroup --identity-name $deployIdentity -n github-main -o none })) {
+    az identity federated-credential create -g $ResourceGroup --identity-name $deployIdentity -n github-main `
+        --issuer https://token.actions.githubusercontent.com --subject "repo:${repoFull}:ref:refs/heads/main" `
+        --audiences api://AzureADTokenExchange -o none; Check "federated credential"
 }
 $variables = @{
     IDENTITY_APP_NAME     = $names.identity
@@ -327,17 +346,19 @@ $variables = @{
     FRONTEND_APP_NAME     = $names.web
     FUNCTION_APP_NAME     = $names.function
     API_URL               = $gatewayUrl
+    AZURE_CLIENT_ID       = $deployClientId
+    AZURE_TENANT_ID       = (az account show --query tenantId -o tsv)
+    AZURE_SUBSCRIPTION_ID = (az account show --query id -o tsv)
 }
 foreach ($variable in $variables.Keys) {
-    gh variable set $variable --body $variables[$variable] --repo $Repo; Check "variable $variable"
+    gh variable set $variable --body $variables[$variable] --repo $repoFull; Check "variable $variable"
 }
 # Leftovers of the single-backend version.
-Succeeds { gh secret delete AZURE_BACKEND_PUBLISH_PROFILE --repo $Repo } | Out-Null
-Succeeds { gh variable delete BACKEND_APP_NAME --repo $Repo } | Out-Null
+Succeeds { gh secret delete AZURE_BACKEND_PUBLISH_PROFILE --repo $repoFull } | Out-Null
+Succeeds { gh variable delete BACKEND_APP_NAME --repo $repoFull } | Out-Null
 
 # ---------------------------------------------------------------- 11. branch protection
 Step "11/12 Protect the main branch (needs GitHub Pro or a public repo)"
-$repoFull = gh repo view $Repo --json nameWithOwner --jq .nameWithOwner
 $protection = Write-TempFile '{"required_status_checks":null,"enforce_admins":false,"required_pull_request_reviews":null,"restrictions":null,"allow_force_pushes":false,"allow_deletions":false}' ".json"
 if (Succeeds { gh api -X PUT "repos/$repoFull/branches/main/protection" --input $protection }) {
     Write-Host "    main is protected (no force push, no deletion)"

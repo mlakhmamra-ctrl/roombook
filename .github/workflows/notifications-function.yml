@@ -27,12 +27,22 @@ jobs:
   deploy:
     needs: test
     runs-on: ubuntu-latest
+    # OIDC: GitHub proves who it is with a short-lived token, no stored secret.
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
+      # Flex Consumption has no publish profile: log in as the managed identity created
+      # by infra/deploy-azure.ps1 (Website Contributor on this Function App only).
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - uses: Azure/functions-action@v1
         with:
           app-name: ${{ vars.FUNCTION_APP_NAME }}
           package: functions/notifications
-          publish-profile: ${{ secrets.AZURE_FUNCTION_PUBLISH_PROFILE }}
           sku: flexconsumption
           remote-build: true

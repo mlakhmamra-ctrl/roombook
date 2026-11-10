@@ -1,0 +1,19 @@
+name: Service Rooms
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/rooms/**"
+      - ".github/workflows/rooms.yml"
+      - ".github/workflows/django-service.yml"
+  workflow_dispatch:
+
+jobs:
+  rooms:
+    uses: ./.github/workflows/django-service.yml
+    with:
+      service: rooms
+      app-name: ${{ vars.ROOMS_APP_NAME }}
+    secrets:
+      publish-profile: ${{ secrets.AZURE_ROOMS_PUBLISH_PROFILE }}

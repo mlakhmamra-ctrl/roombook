@@ -1,0 +1,48 @@
+name: Django service (reusable)
+
+# Called by identity.yml, rooms.yml and reservations.yml: test, then deploy to App Service.
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: Folder under services/
+        required: true
+        type: string
+      app-name:
+        description: Azure Web App name
+        required: true
+        type: string
+    secrets:
+      publish-profile:
+        required: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/${{ inputs.service }}
+    env:
+      SECRET_KEY: ci-test-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/${{ inputs.service }}/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ inputs.app-name }}
+          publish-profile: ${{ secrets.publish-profile }}
+          package: services/${{ inputs.service }}

@@ -1,0 +1,19 @@
+name: Service Reservations
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/reservations/**"
+      - ".github/workflows/reservations.yml"
+      - ".github/workflows/django-service.yml"
+  workflow_dispatch:
+
+jobs:
+  reservations:
+    uses: ./.github/workflows/django-service.yml
+    with:
+      service: reservations
+      app-name: ${{ vars.RESERVATIONS_APP_NAME }}
+    secrets:
+      publish-profile: ${{ secrets.AZURE_RESERVATIONS_PUBLISH_PROFILE }}

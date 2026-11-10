@@ -1,0 +1,19 @@
+name: Service Identity
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/identity/**"
+      - ".github/workflows/identity.yml"
+      - ".github/workflows/django-service.yml"
+  workflow_dispatch:
+
+jobs:
+  identity:
+    uses: ./.github/workflows/django-service.yml
+    with:
+      service: identity
+      app-name: ${{ vars.IDENTITY_APP_NAME }}
+    secrets:
+      publish-profile: ${{ secrets.AZURE_IDENTITY_PUBLISH_PROFILE }}

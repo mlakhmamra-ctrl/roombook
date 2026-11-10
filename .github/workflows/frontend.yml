@@ -24,6 +24,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
+          # API Management gateway URL: every service is reached through it.
           VITE_API_URL: ${{ vars.API_URL }}
       - uses: azure/webapps-deploy@v3
         with:

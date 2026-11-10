@@ -148,7 +148,7 @@ dépôt.
 
 ## Déploiement Azure
 
-[infra/deploy-azure.ps1](infra/deploy-azure.ps1) crée toutes les ressources
+[infra/deploy-azure.ps1](infra/deploy-azure.ps1) crée toutes les ressources, en région **swedencentral**,
 dans `rg-roombook-saas` et configure GitHub (secrets et variables). Il peut être
 relancé : les ressources existantes sont conservées et les secrets renouvelés.
 
@@ -158,7 +158,7 @@ powershell -ExecutionPolicy Bypass -File infra\deploy-azure.ps1
 
 | Ressource | SKU | Rôle |
 | --- | --- | --- |
-| VM Ubuntu 24.04 + PostgreSQL 16 | Standard_B1s, SSD 30 Go | 3 bases ; port 5432 ouvert au seul sous-réseau des apps, SSH limité à l’IP de l’admin |
+| VM Ubuntu 24.04 + PostgreSQL 16 | Standard_B2ats_v2 (2 vCPU, 1 Go), SSD 30 Go | 3 bases ; port 5432 ouvert au seul sous-réseau des apps, SSH limité à l’IP de l’admin |
 | Plan App Service Linux + 4 Web Apps | B1 | identity, rooms, reservations, web ; intégration VNet pour joindre la base |
 | Function App | Flex Consumption, Python 3.12 | Notifications |
 | API Management | Consumption | Gateway et CORS |

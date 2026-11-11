@@ -334,10 +334,21 @@ if ($assigned.Count -eq 0 -or -not $assigned[0]) {
     az role assignment create --assignee-object-id $deployPrincipalId --assignee-principal-type ServicePrincipal `
         --role "Website Contributor" --scope $functionId -o none; Check "identity role"
 }
-if (-not (Succeeds { az identity federated-credential show -g $ResourceGroup --identity-name $deployIdentity -n github-main -o none })) {
-    az identity federated-credential create -g $ResourceGroup --identity-name $deployIdentity -n github-main `
-        --issuer https://token.actions.githubusercontent.com --subject "repo:${repoFull}:ref:refs/heads/main" `
-        --audiences api://AzureADTokenExchange -o none; Check "federated credential"
+# GitHub sends the subject either with names only or, for newer repositories,
+# with the owner and repository ids too: trust both forms, main branch only.
+$ownerId = gh api "repos/$repoFull" --jq .owner.id; Check "github owner id"
+$repoId = gh api "repos/$repoFull" --jq .id; Check "github repo id"
+$owner, $repoName = $repoFull.Split("/")
+$subjects = @{
+    "github-main"     = "repo:${repoFull}:ref:refs/heads/main"
+    "github-main-ids" = "repo:${owner}@${ownerId}/${repoName}@${repoId}:ref:refs/heads/main"
+}
+foreach ($credential in $subjects.Keys) {
+    if (-not (Succeeds { az identity federated-credential show -g $ResourceGroup --identity-name $deployIdentity -n $credential -o none })) {
+        az identity federated-credential create -g $ResourceGroup --identity-name $deployIdentity -n $credential `
+            --issuer https://token.actions.githubusercontent.com --subject $subjects[$credential] `
+            --audiences api://AzureADTokenExchange -o none; Check "federated credential $credential"
+    }
 }
 $variables = @{
     IDENTITY_APP_NAME     = $names.identity
